@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Microplastic Detector - AI Analysis</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; text-align: center; background-color: #f4f7f6; padding: 20px; }
+        
+        .container { background: white; max-width: 600px; margin: auto; padding: 30px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        
+        /* Gaya untuk Logo */
+        .logo {
+            width: 120px; /* Atur ukuran lebar logo */
+            height: auto;
+            margin-bottom: 10px;
+        }
+
+        h1 { color: #2c3e50; margin-top: 10px; }
+        
+        #image-preview { max-width: 100%; border-radius: 10px; margin-top: 20px; display: none; border: 2px solid #ddd; }
+        
+        .upload-btn { background-color: #27ae60; color: white; padding: 12px 25px; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; font-weight: bold; transition: 0.3s; }
+        .upload-btn:hover { background-color: #219150; }
+
+        #label-container { margin-top: 25px; text-align: left; }
+        
+        .result-item { margin-bottom: 15px; }
+        .label-text { display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 14px; }
+        
+        .bar-container { background: #eee; border-radius: 10px; height: 18px; width: 100%; overflow: hidden; }
+        .bar-fill { height: 100%; background-color: #3498db; transition: width 0.6s ease-out; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- Penempatan Logo -->
+    <img src="logo.png" alt="Microplastic Detector Logo" class="logo">
+    
+    <h1>Microplastic Detector</h1>
+    <p style="color: #7f8c8d;">Analisis Partikel Mikroskopis Berbasis AI</p>
+    <hr style="border: 0; height: 1px; background: #eee; margin: 20px 0;">
+    
+    <input type="file" id="image-upload" accept="image/*" style="display:none">
+    <!-- Teks Tombol Diubah Di Sini -->
+    <button class="upload-btn" onclick="document.getElementById('image-upload').click()">Pilih Foto</button>
+    
+    <div id="loading" style="display:none; margin-top:15px; color: #3498db;">Sedang memproses model...</div>
+    
+    <img id="image-preview" src="#" alt="Pratinjau Gambar">
+    
+    <div id="label-container"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+
+<script>
+    const URL = "https://teachablemachine.withgoogle.com/models/baXz8Ckt9/";
+    let model, labelContainer, maxPredictions;
+
+    async function loadModel() {
+        document.getElementById('loading').style.display = 'block';
+        const modelURL = URL + "model.json";
+        const metadataURL = URL + "metadata.json";
+        model = await tmImage.load(modelURL, metadataURL);
+        maxPredictions = model.getTotalClasses();
+        labelContainer = document.getElementById("label-container");
+        document.getElementById('loading').style.display = 'none';
+    }
+
+    document.getElementById('image-upload').addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(event) {
+            const imgElement = document.getElementById('image-preview');
+            imgElement.src = event.target.result;
+            imgElement.style.display = 'block';
+            imgElement.onload = () => predict(imgElement);
+        };
+        reader.readAsDataURL(file);
+    });
+
+    async function predict(imgElement) {
+        const prediction = await model.predict(imgElement);
+        labelContainer.innerHTML = ""; 
+        
+        for (let i = 0; i < maxPredictions; i++) {
+            const className = prediction[i].className;
+            const probability = (prediction[i].probability * 100).toFixed(2);
+            
+            const resultHTML = `
+                <div class="result-item">
+                    <div class="label-text">
+                        <span>${className}</span>
+                        <span>${probability}%</span>
+                    </div>
+                    <div class="bar-container">
+                        <div class="bar-fill" style="width: ${probability}%; background-color: ${getBarColor(className)}"></div>
+                    </div>
+                </div>`;
+            labelContainer.innerHTML += resultHTML;
+        }
+    }
+
+    function getBarColor(className) {
+        if (className.includes("Bukan")) return "#95a5a6";
+        if (className.includes("Mikroplastik")) return "#e74c3c";
+        if (className.includes("Fiber")) return "#f1c40f";
+        if (className.includes("Film")) return "#3498db";
+        return "#2ecc71";
+    }
+
+    loadModel();
+</script>
+</body>
+</html>
